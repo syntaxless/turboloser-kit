@@ -21,9 +21,9 @@ import Foundation
 /// kernel panic costs at most that many readings.
 ///
 /// Thread-safe: `append` may be called from any thread (Dragon Drive calls it from CoreLocation and Bluetooth).
-public final class RunJournal {
+public final class RunJournal: @unchecked Sendable {
     /// A run left on disk by an earlier launch.
-    public struct Pending {
+    public struct Pending: Sendable {
         /// The `current.json` written by `begin` or `updateMeta`.
         public let meta: Data
         /// The complete lines of `current.jsonl`, in order, without their newlines.
@@ -201,6 +201,16 @@ public final class RunJournal {
             }
         }
         return Pending(meta: meta, lines: lines)
+    }
+
+    /// Only the run's description from disk, without reading its readings: which run is in the journal now.
+    public func storedMeta() -> Data? {
+        lock.lock(); defer { lock.unlock() }
+        return try? Data(contentsOf: metaURL)
+    }
+
+    public func storedMeta<T: Decodable>(as type: T.Type) -> T? {
+        storedMeta().flatMap { try? JSONDecoder().decode(type, from: $0) }
     }
 
     // MARK: private

@@ -102,6 +102,7 @@ final class RunJournalTests: XCTestCase {
         j.updateMeta(Meta(id: "m", start: Date(timeIntervalSince1970: 0), vehicle: "Golf R"))
         let p = try XCTUnwrap(j.pending())
         XCTAssertEqual(p.meta(as: Meta.self)?.vehicle, "Golf R")
+        XCTAssertEqual(j.storedMeta(as: Meta.self)?.vehicle, "Golf R")
         XCTAssertEqual(p.lines.count, 3)
     }
 
