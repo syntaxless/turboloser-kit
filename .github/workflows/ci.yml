@@ -1,0 +1,25 @@
+name: CI
+# The Foundation-only parts are tested on Linux (cheap); the iOS parts are compiled on macOS for the simulator.
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md']
+  pull_request:
+    paths-ignore: ['**.md']
+  workflow_dispatch:
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    container: swift:6.0
+    steps:
+      - uses: actions/checkout@v5
+      - run: swift test
+  ios:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build for iOS (simulator)
+        run: xcodebuild -scheme TurboloserKit -destination 'generic/platform=iOS Simulator' build
