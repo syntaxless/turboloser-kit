@@ -1,0 +1,42 @@
+name: Mac runner retry
+# GitHub's hosted Mac runners are sometimes all busy ("The job was not acquired by Runner of type hosted even after
+# multiple attempts"), and after about 15 minutes GitHub cancels the job without it ever starting. Nothing in the code
+# was wrong, so this re-runs that run's failed jobs, up to 3 attempts in all. It only acts on that exact message, so a
+# real build or test failure is never retried, and only on the newest run of its branch, so a re-run never cancels a
+# newer push through the workflow's concurrency group.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+permissions:
+  actions: write
+  checks: read
+jobs:
+  retry:
+    if: >-
+      github.event.workflow_run.run_attempt < 3 &&
+      (github.event.workflow_run.conclusion == 'failure' || github.event.workflow_run.conclusion == 'cancelled')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Re-run jobs that never got a Mac
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN: ${{ github.event.workflow_run.id }}
+          ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          WF: ${{ github.event.workflow_run.workflow_id }}
+          BRANCH: ${{ github.event.workflow_run.head_branch }}
+        run: |
+          set -eu
+          starved=0
+          for url in $(gh api "repos/$REPO/actions/runs/$RUN/attempts/$ATTEMPT/jobs?per_page=100" \
+              --jq '.jobs[] | select(.conclusion == "cancelled" or .conclusion == "failure") | .check_run_url'); do
+            if gh api "${url#https://api.github.com/}/annotations" --jq '.[].message' | grep -q 'was not acquired by Runner'; then
+              starved=1
+            fi
+          done
+          if [ "$starved" = 0 ]; then echo "No job was starved of a runner; nothing to retry."; exit 0; fi
+          newest=$(gh api -X GET "repos/$REPO/actions/workflows/$WF/runs" -f branch="$BRANCH" -F per_page=1 --jq '.workflow_runs[0].id')
+          if [ "$newest" != "$RUN" ]; then echo "A newer run ($newest) exists on $BRANCH; not retrying."; exit 0; fi
+          echo "A job never got a Mac runner; re-running the failed jobs of run $RUN (attempt $ATTEMPT)."
+          gh api -X POST "repos/$REPO/actions/runs/$RUN/rerun-failed-jobs"
