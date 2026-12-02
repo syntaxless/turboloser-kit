@@ -255,16 +255,42 @@ public struct DriveStats: Codable, Equatable, Sendable {
     }
 
     /// Dragon Drive's `thin()`: the lighter copy of a drive kept for maps and charts (a point every 8 m or 3 s, and wherever
-    /// the car stops or moves off). Work the stats out before thinning.
+    /// the car stops or moves off), with up to 10 points a second from 2 s before to 2 s after a hard acceleration (speed
+    /// rising 1.5 m/s per second or more over 2 s), so the Virtual Dyno has the detail a pull needs. Work the stats out
+    /// before thinning.
     public static func thin(_ pts: [DrivePoint]) -> [DrivePoint] {
         if pts.count < 3 { return pts }
+        let win = hardWindows(pts)
+        var w = 0
         var out = [pts[0]]
         for p in pts.dropFirst().dropLast() {
             let l = out[out.count - 1]
-            if distance(l, p) >= 8 || p.time - l.time >= 3000 || (l.speed <= 0.5) != (p.speed <= 0.5) { out.append(p) }
+            while w < win.count && win[w].1 < p.time { w += 1 }
+            let hard = w < win.count && win[w].0 <= p.time
+            if (hard && p.time - l.time >= thinGap) || distance(l, p) >= 8 || p.time - l.time >= 3000
+                || (l.speed <= 0.5) != (p.speed <= 0.5) { out.append(p) }
         }
         out.append(pts[pts.count - 1])
         return out
+    }
+
+    static let thinRise = 1.5, thinSpan = 2000.0, thinPad = 2000.0, thinGap = 100.0
+
+    /// Times (ms) around hard accelerations, merged: Dragon Drive's `hardWindows()`.
+    static func hardWindows(_ pts: [DrivePoint]) -> [(Double, Double)] {
+        let n = pts.count
+        var win: [(Double, Double)] = []
+        var j = 0
+        for i in 0..<n {
+            if j < i { j = i }
+            while j < n - 1 && pts[j].time - pts[i].time < thinSpan { j += 1 }
+            let dt = pts[j].time - pts[i].time
+            if dt >= thinSpan && (pts[j].speed - pts[i].speed) / (dt / 1000) >= thinRise {
+                let a = pts[i].time - thinPad, b = pts[j].time + thinPad
+                if let l = win.last, a <= l.1 { win[win.count - 1].1 = Swift.max(l.1, b) } else { win.append((a, b)) }
+            }
+        }
+        return win
     }
 
     /// Fills speeds a source did not give (iPhone GPS reports -1 when it has none) from the distance to the neighbouring
