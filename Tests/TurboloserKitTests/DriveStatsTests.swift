@@ -37,6 +37,7 @@ final class DriveStatsTests: XCTestCase {
             XCTAssertEqual(g.all.count, w.all.count, k)
         }
         XCTAssertEqual(DriveStats.thin(points).count, DriveSample.thinCount)
+        XCTAssertEqual(DriveStats.thin(points).map(\.time), DriveSample.thinT, "the same points as Dragon Drive's thin(), every one around the launch")
     }
 
     /// Encodes with Dragon Drive's keys, nulls included, so it can be stored as a drive's stats.
