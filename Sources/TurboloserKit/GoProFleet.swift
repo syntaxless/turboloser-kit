@@ -115,6 +115,9 @@ public final class GoProFleet: NSObject, ObservableObject, BluetoothCentralClien
         DeviceStart.check(remembered: !cameras.isEmpty, access: BluetoothAccess.current, power: central.power)
     }
 
+    /// Cameras being paired for the first time (not kept yet).
+    public var pairing: [UUID] { cams.values.filter { !$0.saved && $0.want == .pair }.map(\.id) }
+
     /// Cameras that record with runs.
     public var autoCameras: [GoProCamera] { cameras.filter(\.auto) }
     /// Any camera recording now.

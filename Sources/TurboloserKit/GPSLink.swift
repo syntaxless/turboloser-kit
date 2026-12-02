@@ -95,6 +95,23 @@ public final class GPSLink: NSObject, ObservableObject, BluetoothCentralClient, 
         apply()
     }
 
+    /// Use the device with this iOS identifier (found by another Bluetooth stack in the app, such as Dragon Drive's
+    /// page). Connects only if a hold wants it.
+    public func remember(id: UUID, name: String, kind: Kind? = nil) {
+        let k = kind ?? Self.kind(name: name)
+        if let old = remembered, old.id != id {
+            if let op = peripheral { central.cancel(op) }
+            central.release(old.id)
+            peripheral = nil
+            resetData()
+        }
+        store.remember(.init(id: id, role: Self.role, name: name, extra: ["kind": k.rawValue]), single: true)
+        self.name = name
+        self.kind = k
+        central.claim(id, by: self)
+        apply()
+    }
+
     /// Stop using the remembered device.
     public func forget() {
         if let p = peripheral { central.cancel(p) }
