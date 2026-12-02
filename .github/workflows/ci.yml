@@ -15,7 +15,7 @@ jobs:
     runs-on: ubuntu-latest
     container: swift:6.0
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - run: swift test
   ios:
     runs-on: macos-15
@@ -23,6 +23,6 @@ jobs:
     # A real build failure fails the run.
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Build for iOS (simulator)
         run: xcodebuild -scheme TurboloserKit -destination 'generic/platform=iOS Simulator' build
