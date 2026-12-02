@@ -19,10 +19,8 @@ jobs:
       - run: swift test
   ios:
     runs-on: macos-15
-    # GitHub sometimes can't find a Mac runner for 15 minutes ("not acquired ... capacity constraints") and cancels the
-    # job, which marked the whole run failed and emailed the owner. The job still shows red in the pull request's
-    # checks when it really fails, but it no longer fails the run (and sends no failed-run email) on its own.
-    continue-on-error: true
+    # When GitHub can't find a Mac runner within about 15 minutes it cancels the job; mac-retry.yml then re-runs it.
+    # A real build failure fails the run.
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v5
